@@ -13,7 +13,7 @@ function useInvalidarOperacao() {
   const qc = useQueryClient()
   return () =>
     Promise.all(
-      [["caixa"], ["dashboard"], ["produtos"], ["vendas"], ["contas"], ["estoque"]].map((queryKey) =>
+      [["caixa"], ["os"], ["dashboard"], ["produtos"], ["vendas"], ["contas"], ["estoque"]].map((queryKey) =>
         qc.invalidateQueries({ queryKey }),
       ),
     )

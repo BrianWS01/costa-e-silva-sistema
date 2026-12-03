@@ -203,3 +203,59 @@ export interface MovimentacaoEstoqueDetalhada extends MovimentacaoEstoque {
   usuario_nome: string
   fornecedor_nome: string | null
 }
+
+// ---------- Oficina: veículos e ordens de serviço ----------
+export interface Veiculo {
+  id: ID
+  cliente_id: ID
+  /** Sempre em maiúsculas, sem hífen (ex.: ABC1D23). */
+  placa: string
+  marca: string
+  modelo: string
+  ano: number | null
+  cor: string | null
+  criado_em: DataISO
+}
+
+export const STATUS_OS = ["orcamento", "aprovada", "em_andamento", "pronta", "entregue", "cancelada"] as const
+export type StatusOS = (typeof STATUS_OS)[number]
+
+export interface OrdemServico {
+  id: ID
+  numero: number
+  cliente_id: ID
+  veiculo_id: ID
+  mecanico_id: ID | null
+  status: StatusOS
+  km: number | null
+  defeito_relatado: string
+  observacoes: string | null
+  /** Venda gerada ao cobrar a OS no PDV. */
+  venda_id: ID | null
+  criado_em: DataISO
+  atualizado_em: DataISO
+}
+
+export interface OrdemServicoItem {
+  id: ID
+  os_id: ID
+  produto_id: ID
+  quantidade: number
+  preco_unitario: number
+  total: number
+}
+
+export interface OrdemServicoItemDetalhado extends OrdemServicoItem {
+  produto_codigo: string
+  produto_nome: string
+  tipo: TipoProduto
+}
+
+export interface OrdemServicoDetalhada extends OrdemServico {
+  itens: OrdemServicoItemDetalhado[]
+  total: number
+  cliente_nome: string
+  veiculo: Veiculo
+  mecanico_nome: string | null
+  venda_numero: number | null
+}

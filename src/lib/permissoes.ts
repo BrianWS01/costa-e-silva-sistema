@@ -7,8 +7,12 @@ import type { Perfil } from "@/types"
 export type Permissao =
   | "dashboard.ver"
   | "pdv.usar"
+  | "os.ver"
+  | "os.editar"
   | "produtos.ver"
   | "produtos.editar"
+  /** Preço de custo e margem: só o dono. */
+  | "produtos.ver_custo"
   | "estoque.ver"
   | "estoque.movimentar"
   | "clientes.ver"
@@ -26,8 +30,11 @@ export type Permissao =
 const TODAS: Permissao[] = [
   "dashboard.ver",
   "pdv.usar",
+  "os.ver",
+  "os.editar",
   "produtos.ver",
   "produtos.editar",
+  "produtos.ver_custo",
   "estoque.ver",
   "estoque.movimentar",
   "clientes.ver",
@@ -45,10 +52,10 @@ const TODAS: Permissao[] = [
 
 export const PERMISSOES_POR_PERFIL: Record<Perfil, ReadonlySet<Permissao>> = {
   admin: new Set(TODAS),
-  gerente: new Set(TODAS.filter((p) => p !== "usuarios.gerenciar_admin")),
-  caixa: new Set(["pdv.usar", "produtos.ver", "clientes.ver", "clientes.editar", "ponto.registrar"]),
+  gerente: new Set(TODAS.filter((p) => p !== "usuarios.gerenciar_admin" && p !== "produtos.ver_custo")),
+  caixa: new Set(["pdv.usar", "os.ver", "os.editar", "produtos.ver", "clientes.ver", "clientes.editar", "ponto.registrar"]),
   fiscal: new Set(["produtos.ver", "produtos.editar", "estoque.ver", "estoque.movimentar", "fornecedores.ver", "fornecedores.editar", "ponto.registrar"]),
-  mecanico: new Set(["produtos.ver", "ponto.registrar"]),
+  mecanico: new Set(["os.ver", "os.editar", "produtos.ver", "ponto.registrar"]),
 }
 
 export function temPermissao(perfil: Perfil | undefined, permissao: Permissao): boolean {
@@ -66,9 +73,9 @@ export const ROTULO_PERFIL: Record<Perfil, string> = {
 export const DESCRICAO_PERFIL: Record<Perfil, string> = {
   admin: "Acesso total, inclusive usuários",
   gerente: "Tudo, exceto administradores",
-  caixa: "PDV, caixa, clientes e ponto",
+  caixa: "PDV, OS, clientes e ponto",
   fiscal: "Estoque, produtos e fornecedores",
-  mecanico: "Consulta de peças e ponto",
+  mecanico: "Ordens de serviço, peças e ponto",
 }
 
 /** Tela inicial de cada perfil após o login. */
@@ -77,5 +84,5 @@ export const ROTA_INICIAL: Record<Perfil, string> = {
   gerente: "/",
   caixa: "/pdv",
   fiscal: "/estoque",
-  mecanico: "/produtos",
+  mecanico: "/os",
 }

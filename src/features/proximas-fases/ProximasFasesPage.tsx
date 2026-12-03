@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react"
-import { BadgePercent, Bell, Building2, CarFront, CheckCircle2, ClipboardList, FileCheck2, FileInput, Fingerprint } from "lucide-react"
+import { BadgePercent, Bell, Building2, CarFront, CheckCircle2, FileCheck2, FileInput, Fingerprint } from "lucide-react"
 import { EMPRESA } from "@/config/empresa"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -18,13 +18,6 @@ const ITENS: Item[] = [
     titulo: "NFC-e (nota fiscal do consumidor)",
     descricao: "Emissão da nota direto no PDV, integrada a uma emissora homologada (Focus NFe, PlugNotas ou NFE.io).",
     ganhos: ["Cupom fiscal no mesmo clique da venda", "Envio por e-mail e WhatsApp", "Exige certificado A1 e CSC da SEFAZ"],
-    etapa: "Próxima",
-  },
-  {
-    icone: ClipboardList,
-    titulo: "Ordem de serviço",
-    descricao: "Abertura da OS na entrada do carro: peças, mão de obra, mecânico responsável e aprovação do cliente.",
-    ganhos: ["Orçamento aprovado vira venda sem redigitar", "Status do serviço em tempo real", "Histórico por veículo"],
     etapa: "Próxima",
   },
   {
@@ -71,7 +64,7 @@ const ITENS: Item[] = [
   },
 ]
 
-const ENTREGUE = ["PDV com caixa e cupom", "Estoque com histórico", "Clientes e fornecedores", "Contas a pagar e receber", "Relatórios com PDF e CSV", "Ponto interno", "Usuários e perfis"]
+const ENTREGUE = ["PDV com caixa e cupom", "Ordem de serviço", "Estoque com histórico", "Clientes e fornecedores", "Contas a pagar e receber", "Relatórios com PDF e CSV", "Ponto interno", "Usuários e perfis"]
 
 const COR_ETAPA: Record<Item["etapa"], string> = {
   Próxima: "bg-primary text-white",

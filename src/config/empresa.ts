@@ -9,9 +9,10 @@ export const EMPRESA = {
   logo: "/logo.png", // se não existir, mostra as iniciais do nome
   corPrimaria: "#C8102E", // vermelho da marca
   corSecundaria: "#2A2C31", // grafite
-  cnpj: "00.000.000/0001-00",
-  endereco: "Rua Exemplo, 123 - São Paulo/SP",
-  telefone: "(11) 0000-0000",
+  razaoSocial: "Auto Center Suspensão Costa & Silva Ltda",
+  cnpj: "70.174.639/0001-79",
+  endereco: "R. Primeiro de Dezembro, 160 - Jardim Marsola, Campo Limpo Paulista/SP - CEP 13231-300",
+  telefone: "(11) 8671-6642",
 } as const
 
 export type Empresa = typeof EMPRESA

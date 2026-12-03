@@ -3,6 +3,7 @@ import {
   BarChart3,
   Boxes,
   Clock,
+  ClipboardList,
   LayoutDashboard,
   Package,
   Rocket,
@@ -33,6 +34,7 @@ export const MENU: GrupoMenu[] = [
     itens: [
       { rota: "/", titulo: "Dashboard", icone: LayoutDashboard, permissao: "dashboard.ver" },
       { rota: "/pdv", titulo: "PDV", icone: ShoppingCart, permissao: "pdv.usar" },
+      { rota: "/os", titulo: "Ordens de serviço", icone: ClipboardList, permissao: "os.ver" },
     ],
   },
   {

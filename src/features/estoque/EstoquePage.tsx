@@ -18,6 +18,7 @@ import { AjusteDialog, EntradaDialog, HistoricoSheet, ROTULO_MOTIVO } from "./Di
 
 export default function EstoquePage() {
   const podeMovimentar = usePermissao("estoque.movimentar")
+  const verCusto = usePermissao("produtos.ver_custo")
   const { data: produtos = [], isLoading } = useProdutos({ tipo: "produto" })
   const { data: movs, isLoading: carregandoMovs } = useMovimentacoes()
   const [entrada, setEntrada] = useState<{ aberto: boolean; produto: Produto | null }>({ aberto: false, produto: null })
@@ -31,7 +32,7 @@ export default function EstoquePage() {
   const entradasMes = (movs ?? []).filter((m) => m.tipo === "entrada" && m.criado_em >= inicioMes)
 
   const colunas = useMemo<ColumnDef<Produto>[]>(
-    () => [
+    () => ([
       { accessorKey: "codigo", header: "Código", cell: ({ row }) => <span className="font-mono text-xs">{row.original.codigo}</span> },
       { accessorKey: "nome", header: "Produto", cell: ({ row }) => <span className="font-medium">{row.original.nome}</span> },
       { accessorKey: "categoria", header: "Categoria" },
@@ -86,8 +87,8 @@ export default function EstoquePage() {
           </div>
         ),
       },
-    ],
-    [podeMovimentar],
+    ] satisfies ColumnDef<Produto>[]).filter((c) => verCusto || c.id !== "valor"),
+    [podeMovimentar, verCusto],
   )
 
   const colunasMovs = useMemo<ColumnDef<MovimentacaoEstoqueDetalhada>[]>(
@@ -137,7 +138,7 @@ export default function EstoquePage() {
           icone={PackageX}
           tom={abaixo.length ? "negativo" : "padrao"}
         />
-        <CartaoNumero titulo="Valor em estoque (custo)" valor={moeda(valorEstoque)} icone={TrendingUp} />
+        {verCusto && <CartaoNumero titulo="Valor em estoque (custo)" valor={moeda(valorEstoque)} icone={TrendingUp} />}
         <CartaoNumero titulo="Entradas no mês" valor={String(entradasMes.length)} detalhe={`${entradasMes.reduce((s, m) => s + m.quantidade, 0)} unidades`} icone={ArrowDownToLine} tom="positivo" />
       </div>
 

@@ -6,7 +6,7 @@ import { addDays } from "date-fns"
 import { toast } from "sonner"
 import { ArrowDownToLine, ArrowUpFromLine, Loader2, SlidersHorizontal } from "lucide-react"
 import type { Produto } from "@/types"
-import { useUsuario } from "@/stores/auth"
+import { usePermissao, useUsuario } from "@/stores/auth"
 import { dataHora, deInputData, moeda, paraInputData } from "@/lib/formatters"
 import { Campo, SelectNativo } from "@/components/comum"
 import { Button } from "@/components/ui/button"
@@ -38,6 +38,8 @@ export function EntradaDialog(props: { aberto: boolean; produtos: Produto[]; pro
   const usuario = useUsuario()
   const { data: fornecedores = [] } = useFornecedores()
   const registrar = useRegistrarEntrada()
+  // Sem permissão, o custo da nota é digitado, mas o custo cadastrado não aparece.
+  const verCusto = usePermissao("produtos.ver_custo")
   const { register, handleSubmit, reset, watch, setValue, formState } = useForm<ValoresEntrada>({ resolver: zodResolver(schemaEntrada) })
   const erros = formState.errors
   const produtoId = watch("produto_id")
@@ -50,12 +52,12 @@ export function EntradaDialog(props: { aberto: boolean; produtos: Produto[]; pro
       produto_id: props.produtoInicial?.id ?? "",
       fornecedor_id: "",
       quantidade: 1,
-      preco_custo: props.produtoInicial?.preco_custo ?? 0,
+      preco_custo: verCusto ? (props.produtoInicial?.preco_custo ?? 0) : (undefined as unknown as number),
       observacao: "",
       gerar_conta: false,
       vencimento: paraInputData(addDays(new Date(), 28)),
     })
-  }, [props.aberto, props.produtoInicial, reset])
+  }, [props.aberto, props.produtoInicial, reset, verCusto])
 
   const enviar = handleSubmit((v) => {
     registrar.mutate(
@@ -95,7 +97,7 @@ export function EntradaDialog(props: { aberto: boolean; produtos: Produto[]; pro
               {...register("produto_id", {
                 onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
                   const p = props.produtos.find((x) => x.id === e.target.value)
-                  if (p) setValue("preco_custo", p.preco_custo)
+                  if (p && verCusto) setValue("preco_custo", p.preco_custo)
                 },
               })}
             >

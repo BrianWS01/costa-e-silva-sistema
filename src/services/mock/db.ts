@@ -1,9 +1,11 @@
 import { startOfDay } from "date-fns"
 import type { Conta, StatusConta } from "@/types"
 import { gerarDadosIniciais } from "./dados"
+import { gerarOficina } from "./dados-os"
 
 /** Banco em memória. Recarregar a página recria o estado inicial. */
-export const db = gerarDadosIniciais()
+const base = gerarDadosIniciais()
+export const db = Object.assign(base, gerarOficina(base))
 
 /** Simula a latência de rede e devolve uma cópia (como uma API faria). */
 export function responder<T>(valor: T, ms = 120 + Math.random() * 180): Promise<T> {

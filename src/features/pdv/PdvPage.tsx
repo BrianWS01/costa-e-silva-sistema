@@ -54,7 +54,7 @@ export default function PdvPage() {
 function Venda({ caixaId, barra }: { caixaId: string; barra: (onDialogo: (aberto: boolean) => void) => React.ReactNode }) {
   const usuario = useUsuario()
   const carrinho = useCarrinho()
-  const { itens, descontoGeral, cliente, selecionadoId } = carrinho
+  const { itens, descontoGeral, cliente, selecionadoId, os } = carrinho
   const totais = calcularTotais(itens, descontoGeral)
   const finalizar = useFinalizarVenda()
 
@@ -151,6 +151,7 @@ function Venda({ caixaId, barra }: { caixaId: string; barra: (onDialogo: (aberto
         caixa_id: caixaId,
         usuario_id: usuario.id,
         cliente_id: cliente?.id ?? null,
+        os_id: os?.id ?? null,
         desconto_geral: descontoGeral,
         itens: itens.map((i) => ({
           produto_id: i.produto.id,
@@ -178,6 +179,13 @@ function Venda({ caixaId, barra }: { caixaId: string; barra: (onDialogo: (aberto
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
         {/* Esquerda: busca + itens */}
         <div className="flex min-h-0 flex-col gap-3">
+          {os && (
+            <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+              <span>
+                Cobrando a <strong>OS nº {os.numero}</strong>. Ao finalizar, ela fica como entregue.
+              </span>
+            </div>
+          )}
           <BuscaProduto
             ref={buscaRef}
             onAdicionar={adicionar}

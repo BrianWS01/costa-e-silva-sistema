@@ -17,6 +17,7 @@ const queryClient = new QueryClient({
 const ROTAS: { rota: string; permissao: Permissao; tela: ComponentType }[] = [
   { rota: "/", permissao: "dashboard.ver", tela: lazy(() => import("@/features/dashboard/DashboardPage")) },
   { rota: "/pdv", permissao: "pdv.usar", tela: lazy(() => import("@/features/pdv/PdvPage")) },
+  { rota: "/os", permissao: "os.ver", tela: lazy(() => import("@/features/os/OrdensPage")) },
   { rota: "/produtos", permissao: "produtos.ver", tela: lazy(() => import("@/features/produtos/ProdutosPage")) },
   { rota: "/estoque", permissao: "estoque.ver", tela: lazy(() => import("@/features/estoque/EstoquePage")) },
   { rota: "/clientes", permissao: "clientes.ver", tela: lazy(() => import("@/features/clientes/ClientesPage")) },

@@ -24,6 +24,9 @@ import type {
   TipoProduto,
   Usuario,
   VendaDetalhada,
+  OrdemServicoDetalhada,
+  StatusOS,
+  Veiculo,
 } from "@/types"
 
 // ---------- Inputs ----------
@@ -96,6 +99,8 @@ export interface FinalizarVendaInput {
   itens: ItemVendaInput[]
   desconto_geral: number
   pagamentos: PagamentoInput[]
+  /** OS cobrada nesta venda (vira "entregue"). */
+  os_id?: ID | null
 }
 
 export interface FiltroPeriodo {
@@ -191,6 +196,40 @@ export interface DashboardService {
   resumo(): Promise<ResumoDashboard>
 }
 
+// ---------- Oficina ----------
+export type VeiculoInput = Omit<Veiculo, "id" | "criado_em">
+
+export interface ItemOSInput {
+  produto_id: ID
+  quantidade: number
+  preco_unitario: number
+}
+
+export interface OrdemServicoInput {
+  cliente_id: ID
+  veiculo: Omit<VeiculoInput, "cliente_id">
+  mecanico_id: ID | null
+  km: number | null
+  defeito_relatado: string
+  observacoes: string | null
+  itens: ItemOSInput[]
+}
+
+export interface FiltroOS {
+  status?: StatusOS
+  veiculoId?: ID
+}
+
+export interface VeiculosService {
+  buscarPlaca(placa: string): Promise<Veiculo | null>
+}
+
+export interface OrdensServicoService {
+  listar(filtro?: FiltroOS): Promise<OrdemServicoDetalhada[]>
+  salvar(dados: OrdemServicoInput, id?: ID): Promise<OrdemServicoDetalhada>
+  alterarStatus(id: ID, status: StatusOS): Promise<void>
+}
+
 export interface Services {
   auth: AuthService
   usuarios: UsuariosService
@@ -203,4 +242,6 @@ export interface Services {
   contas: ContasService
   ponto: PontoService
   dashboard: DashboardService
+  veiculos: VeiculosService
+  os: OrdensServicoService
 }

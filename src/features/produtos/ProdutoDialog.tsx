@@ -5,6 +5,7 @@ import { z } from "zod"
 import { toast } from "sonner"
 import { Loader2 } from "lucide-react"
 import type { Produto } from "@/types"
+import { usePermissao } from "@/stores/auth"
 import { Campo, SelectNativo } from "@/components/comum"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -63,6 +64,7 @@ export function ProdutoDialog({ aberto, produto, onFechar }: Props) {
   const salvar = useSalvarProduto()
   const form = useForm<Valores>({ resolver: zodResolver(schema), defaultValues: VAZIO })
   const { register, handleSubmit, watch, setValue, reset, formState } = form
+  const verCusto = usePermissao("produtos.ver_custo")
   const erros = formState.errors
   const tipo = watch("tipo")
 
@@ -163,9 +165,11 @@ export function ProdutoDialog({ aberto, produto, onFechar }: Props) {
               <Input id="codigo_barras" inputMode="numeric" disabled={tipo === "servico"} {...register("codigo_barras")} />
             </Campo>
 
-            <Campo rotulo="Preço de custo (R$)" id="preco_custo" erro={erros.preco_custo?.message} className="sm:col-span-2">
-              <Input id="preco_custo" type="number" step="0.01" min="0" {...register("preco_custo", { valueAsNumber: true })} />
-            </Campo>
+            {verCusto && (
+              <Campo rotulo="Preço de custo (R$)" id="preco_custo" erro={erros.preco_custo?.message} className="sm:col-span-2">
+                <Input id="preco_custo" type="number" step="0.01" min="0" {...register("preco_custo", { valueAsNumber: true })} />
+              </Campo>
+            )}
             <Campo rotulo="Preço de venda (R$)" id="preco_venda" erro={erros.preco_venda?.message} className="sm:col-span-2">
               <Input id="preco_venda" type="number" step="0.01" min="0" {...register("preco_venda", { valueAsNumber: true })} />
             </Campo>

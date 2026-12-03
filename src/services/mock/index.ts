@@ -11,6 +11,8 @@ import type {
   FormaPagamento,
   MovimentacaoEstoque,
   MovimentacaoEstoqueDetalhada,
+  OrdemServico,
+  OrdemServicoDetalhada,
   Produto,
   Venda,
   VendaDetalhada,
@@ -44,6 +46,28 @@ function detalharVenda(v: Venda): VendaDetalhada {
     usuario_nome: nomeUsuario(v.usuario_id),
   }
 }
+
+function detalharOS(o: OrdemServico): OrdemServicoDetalhada {
+  const itens = db.ordensItens
+    .filter((i) => i.os_id === o.id)
+    .map((i) => {
+      const p = db.produtos.find((x) => x.id === i.produto_id)
+      return { ...i, produto_codigo: p?.codigo ?? "", produto_nome: p?.nome ?? "—", tipo: p?.tipo ?? "produto" }
+    })
+  const veiculo = db.veiculos.find((v) => v.id === o.veiculo_id)
+  if (!veiculo) throw new Error("Veículo da OS não encontrado")
+  return {
+    ...o,
+    itens,
+    total: r2(itens.reduce((s, i) => s + i.total, 0)),
+    cliente_nome: nomeCliente(o.cliente_id) ?? "—",
+    veiculo,
+    mecanico_nome: o.mecanico_id ? nomeUsuario(o.mecanico_id) : null,
+    venda_numero: o.venda_id ? db.vendas.find((v) => v.id === o.venda_id)?.numero ?? null : null,
+  }
+}
+
+const limparPlaca = (placa: string) => placa.toUpperCase().replace(/[^A-Z0-9]/g, "")
 
 function detalharConta(c: Conta): ContaDetalhada {
   return { ...c, status: statusEfetivo(c), cliente_nome: nomeCliente(c.cliente_id), fornecedor_nome: nomeFornecedor(c.fornecedor_id) }
@@ -359,6 +383,10 @@ export const mockServices: Services = {
         nfce_chave: null,
         criado_em: agoraISO(),
       }
+      if (dados.os_id) {
+        const os = db.ordens.find((o) => o.id === dados.os_id)
+        if (os) Object.assign(os, { status: "entregue", venda_id: vendaId, atualizado_em: agoraISO() })
+      }
       db.vendas.push(venda)
       db.vendasItens.push(...itens)
       db.vendasPagamentos.push(...pagamentos)
@@ -453,6 +481,68 @@ export const mockServices: Services = {
       const registro = { id: novoId("pto"), usuario_id: usuarioId, tipo, registrado_em: agoraISO(), observacao: null }
       db.pontoRegistros.push(registro)
       return responder(registro)
+    },
+  },
+
+  veiculos: {
+    buscarPlaca(placa) {
+      const p = limparPlaca(placa)
+      return responder(db.veiculos.find((v) => v.placa === p) ?? null)
+    },
+  },
+
+  os: {
+    listar(filtro = {}) {
+      const lista = db.ordens
+        .filter((o) => (!filtro.status || o.status === filtro.status) && (!filtro.veiculoId || o.veiculo_id === filtro.veiculoId))
+        .sort((a, b) => b.numero - a.numero)
+        .map(detalharOS)
+      return responder(lista)
+    },
+    salvar(dados, id) {
+      const placa = limparPlaca(dados.veiculo.placa)
+      if (!/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(placa)) return falhar("Placa inválida.")
+      if (!dados.defeito_relatado.trim()) return falhar("Informe o que o cliente relatou.")
+      const existente = id ? db.ordens.find((o) => o.id === id) : undefined
+      if (id && !existente) return falhar("OS não encontrada.")
+      if (existente && (existente.status === "entregue" || existente.status === "cancelada")) return falhar("OS encerrada não pode ser alterada.")
+
+      // Veículo: a placa identifica o carro; o cadastro fica no nome de quem trouxe.
+      let veiculo = db.veiculos.find((v) => v.placa === placa)
+      if (veiculo) Object.assign(veiculo, { ...dados.veiculo, placa, cliente_id: dados.cliente_id })
+      else {
+        veiculo = { ...dados.veiculo, placa, cliente_id: dados.cliente_id, id: novoId("vei"), criado_em: agoraISO() }
+        db.veiculos.push(veiculo)
+      }
+
+      const campos = {
+        cliente_id: dados.cliente_id,
+        veiculo_id: veiculo.id,
+        mecanico_id: dados.mecanico_id,
+        km: dados.km,
+        defeito_relatado: dados.defeito_relatado.trim(),
+        observacoes: dados.observacoes,
+        atualizado_em: agoraISO(),
+      }
+      let os: OrdemServico
+      if (existente) os = Object.assign(existente, campos)
+      else {
+        os = { ...campos, id: novoId("os"), numero: db.proximoNumeroOS++, status: "orcamento", venda_id: null, criado_em: agoraISO() }
+        db.ordens.push(os)
+      }
+      db.ordensItens = db.ordensItens.filter((i) => i.os_id !== os.id)
+      db.ordensItens.push(
+        ...dados.itens.map((i) => ({ ...i, id: novoId("osi"), os_id: os.id, total: r2(i.quantidade * i.preco_unitario) })),
+      )
+      return responder(detalharOS(os))
+    },
+    alterarStatus(id, status) {
+      const os = db.ordens.find((o) => o.id === id)
+      if (!os) return falhar("OS não encontrada.")
+      if (status === "entregue") return falhar("A OS é entregue ao ser cobrada no PDV.")
+      if (os.status === "entregue") return falhar("OS já entregue.")
+      Object.assign(os, { status, atualizado_em: agoraISO() })
+      return responder(undefined)
     },
   },
 

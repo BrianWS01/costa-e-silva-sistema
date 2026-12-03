@@ -12,6 +12,9 @@ interface CarrinhoState {
   itens: ItemCarrinho[]
   descontoGeral: number
   cliente: Cliente | null
+  /** OS que está sendo cobrada (vem da tela de ordens de serviço). */
+  os: { id: string; numero: number } | null
+  carregarOS: (os: { id: string; numero: number }, cliente: Cliente | null, itens: ItemCarrinho[]) => void
   /** Item selecionado (alvo do F6 e do F8). */
   selecionadoId: string | null
   adicionar: (produto: Produto, quantidade?: number) => void
@@ -42,7 +45,10 @@ export const useCarrinho = create<CarrinhoState>()((set) => ({
   itens: [],
   descontoGeral: 0,
   cliente: null,
+  os: null,
   selecionadoId: null,
+
+  carregarOS: (os, cliente, itens) => set({ os, cliente, itens, descontoGeral: 0, selecionadoId: itens[0]?.produto.id ?? null }),
 
   adicionar: (produto, quantidade = 1) =>
     set((s) => {
@@ -77,5 +83,5 @@ export const useCarrinho = create<CarrinhoState>()((set) => ({
 
   selecionar: (produtoId) => set({ selecionadoId: produtoId }),
   definirCliente: (cliente) => set({ cliente }),
-  limpar: () => set({ itens: [], descontoGeral: 0, cliente: null, selecionadoId: null }),
+  limpar: () => set({ itens: [], descontoGeral: 0, cliente: null, os: null, selecionadoId: null }),
 }))

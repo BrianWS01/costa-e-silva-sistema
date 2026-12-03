@@ -14,6 +14,7 @@ import { ProdutoDialog } from "./ProdutoDialog"
 
 export default function ProdutosPage() {
   const podeEditar = usePermissao("produtos.editar")
+  const verCusto = usePermissao("produtos.ver_custo")
   const [tipo, setTipo] = useState<TipoProduto | "">("")
   const [categoria, setCategoria] = useState("")
   const [abaixoMinimo, setAbaixoMinimo] = useState(false)
@@ -24,7 +25,7 @@ export default function ProdutosPage() {
   const { data: categorias = [] } = useCategorias()
 
   const colunas = useMemo<ColumnDef<Produto>[]>(
-    () => [
+    () => ([
       { accessorKey: "codigo", header: "Código", cell: ({ row }) => <span className="font-mono text-xs">{row.original.codigo}</span> },
       {
         accessorKey: "nome",
@@ -77,8 +78,8 @@ export default function ProdutosPage() {
         cell: ({ row }) =>
           row.original.ativo ? <Badge variant="outline" className="border-success/30 text-success">Ativo</Badge> : <Badge variant="secondary">Inativo</Badge>,
       },
-    ],
-    [],
+    ] satisfies ColumnDef<Produto>[]).filter((c) => verCusto || (c.id !== "margem" && !("accessorKey" in c && c.accessorKey === "preco_custo"))),
+    [verCusto],
   )
 
   const abrir = (p: Produto | null) => {
