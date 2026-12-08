@@ -68,7 +68,7 @@ export default function LoginPage() {
             <div>
               <h1 className="titulo-marca text-xl text-white">Entrar no sistema</h1>
               <p className="text-sm text-white/50">
-                {usaSupabase ? "Use o e-mail e a senha que o administrador cadastrou." : "Demonstração: escolha um perfil para ver o que cada um acessa."}
+                {usaSupabase ? "Digite seu usuário e senha." : "Demonstração: escolha um perfil para ver o que cada um acessa."}
               </p>
             </div>
 
@@ -81,8 +81,8 @@ export default function LoginPage() {
                 }}
               >
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-email" className="text-white/70">E-mail</Label>
-                  <Input id="login-email" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className="border-white/15 bg-white/5 text-white" />
+                  <Label htmlFor="login-email" className="text-white/70">Usuário</Label>
+                  <Input id="login-email" type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="ex.: caixa" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className="border-white/15 bg-white/5 text-white" />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="login-senha" className="text-white/70">Senha</Label>

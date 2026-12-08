@@ -23,7 +23,7 @@ import type {
 } from "@/types"
 import { FORMAS_PAGAMENTO } from "@/types"
 import type { CaixaResumo, ResumoDashboard, Services } from "@/services/contratos"
-import { supabase as cliente } from "@/lib/supabase"
+import { paraEmailLogin, supabase as cliente } from "@/lib/supabase"
 
 // Só é usado quando usaSupabase = true (ver services/index.ts).
 const sb = cliente as NonNullable<typeof cliente>
@@ -42,7 +42,7 @@ function traduzir(msg: string): string {
   if (msg.includes("duplicate key") && msg.includes("placa")) return "Já existe um veículo com esta placa."
   if (msg.includes("um_caixa_aberto")) return "Já existe um caixa aberto."
   if (msg.includes("row-level security")) return "Seu perfil não tem permissão para esta ação."
-  if (msg.includes("Invalid login credentials")) return "E-mail ou senha inválidos."
+  if (msg.includes("Invalid login credentials")) return "Usuário ou senha inválidos."
   return msg
 }
 
@@ -140,7 +140,7 @@ export const supabaseServices: Services = {
   auth: {
     entrarComPerfil: () => Promise.reject(new Error("Entre com e-mail e senha.")),
     async entrar(email, senha) {
-      const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: senha })
+      const { error } = await sb.auth.signInWithPassword({ email: paraEmailLogin(email), password: senha })
       if (error) throw new Error(traduzir(error.message))
       try {
         return await usuarioLogado()
