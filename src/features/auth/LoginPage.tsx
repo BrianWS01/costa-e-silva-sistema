@@ -11,6 +11,10 @@ import { DESCRICAO_PERFIL, ROTA_INICIAL, ROTULO_PERFIL } from "@/lib/permissoes"
 import { PERFIS, type Perfil } from "@/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { usaSupabase } from "@/lib/supabase"
+import type { Usuario } from "@/types"
 import { Logo } from "@/components/layout/Logo"
 
 const ICONE_PERFIL: Record<Perfil, LucideIcon> = {
@@ -26,10 +30,22 @@ export default function LoginPage() {
   const entrar = useAuth((s) => s.entrar)
   const navigate = useNavigate()
   const [perfil, setPerfil] = useState<Perfil>("admin")
+  const [email, setEmail] = useState("")
+  const [senha, setSenha] = useState("")
 
   const login = useMutation({
     mutationFn: (p: Perfil) => services.auth.entrarComPerfil(p),
-    onSuccess: (u) => {
+    onSuccess: (u: Usuario) => {
+      entrar(u)
+      toast.success(`Bem-vindo, ${u.nome.split(" ")[0]}!`)
+      navigate(ROTA_INICIAL[u.perfil], { replace: true })
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const loginReal = useMutation({
+    mutationFn: () => services.auth.entrar(email, senha),
+    onSuccess: (u: Usuario) => {
       entrar(u)
       toast.success(`Bem-vindo, ${u.nome.split(" ")[0]}!`)
       navigate(ROTA_INICIAL[u.perfil], { replace: true })
@@ -51,8 +67,34 @@ export default function LoginPage() {
           <div className="space-y-5 p-6">
             <div>
               <h1 className="titulo-marca text-xl text-white">Entrar no sistema</h1>
-              <p className="text-sm text-white/50">Protótipo: escolha um perfil para ver o que cada um acessa.</p>
+              <p className="text-sm text-white/50">
+                {usaSupabase ? "Use o e-mail e a senha que o administrador cadastrou." : "Demonstração: escolha um perfil para ver o que cada um acessa."}
+              </p>
             </div>
+
+            {usaSupabase ? (
+              <form
+                className="space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (email && senha) loginReal.mutate()
+                }}
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-email" className="text-white/70">E-mail</Label>
+                  <Input id="login-email" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className="border-white/15 bg-white/5 text-white" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-senha" className="text-white/70">Senha</Label>
+                  <Input id="login-senha" type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} className="border-white/15 bg-white/5 text-white" />
+                </div>
+                <Button type="submit" size="lg" className="h-11 w-full text-base font-semibold" disabled={loginReal.isPending || !email || !senha}>
+                  {loginReal.isPending ? <Loader2 className="animate-spin" /> : <ArrowRight />}
+                  Entrar
+                </Button>
+              </form>
+            ) : (
+            <>
 
             <div className="grid gap-2" role="radiogroup" aria-label="Perfil">
               {PERFIS.map((p) => {
@@ -94,6 +136,8 @@ export default function LoginPage() {
               {login.isPending ? <Loader2 className="animate-spin" /> : <ArrowRight />}
               Entrar como {ROTULO_PERFIL[perfil]}
             </Button>
+            </>
+            )}
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-white/35">

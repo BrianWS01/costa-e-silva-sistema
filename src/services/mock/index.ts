@@ -115,6 +115,11 @@ export const mockServices: Services = {
       const u = db.usuarios.find((x) => x.perfil === perfil && x.ativo)
       return u ? responder(u, 400) : falhar("Nenhum usuário ativo com este perfil.")
     },
+    entrar(email) {
+      const u = db.usuarios.find((x) => x.email === email.trim().toLowerCase() && x.ativo)
+      return u ? responder(u, 400) : falhar("E-mail ou senha inválidos.")
+    },
+    sair: () => responder(undefined),
   },
 
   usuarios: {

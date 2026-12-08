@@ -13,6 +13,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { services } from "@/services"
+import { usaSupabase } from "@/lib/supabase"
 import { tituloDaRota } from "./navegacao"
 
 export function Topbar({ onAbrirMenu }: { onAbrirMenu: () => void }) {
@@ -21,7 +23,8 @@ export function Topbar({ onAbrirMenu }: { onAbrirMenu: () => void }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
-  const encerrar = () => {
+  const encerrar = async () => {
+    await services.auth.sair()
     sair()
     navigate("/login", { replace: true })
   }
@@ -58,9 +61,11 @@ export function Topbar({ onAbrirMenu }: { onAbrirMenu: () => void }) {
             </Badge>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={encerrar}>
-            <Repeat /> Trocar perfil
-          </DropdownMenuItem>
+          {!usaSupabase && (
+            <DropdownMenuItem onClick={encerrar}>
+              <Repeat /> Trocar perfil
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={encerrar} variant="destructive">
             <LogOut /> Sair
           </DropdownMenuItem>

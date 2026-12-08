@@ -133,8 +133,11 @@ export interface ResumoDashboard {
 
 // ---------- Interfaces por módulo ----------
 export interface AuthService {
-  /** Protótipo: entra como o primeiro usuário ativo do perfil. Na Fase 1, email + senha no Supabase Auth. */
+  /** Demonstração: entra como o primeiro usuário ativo do perfil (só nos dados de exemplo). */
   entrarComPerfil(perfil: Perfil): Promise<Usuario>
+  /** Login real com e-mail e senha. */
+  entrar(email: string, senha: string): Promise<Usuario>
+  sair(): Promise<void>
 }
 
 export interface UsuariosService {

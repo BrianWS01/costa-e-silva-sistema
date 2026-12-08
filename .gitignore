@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 
 .claude
+
+# Senhas dos logins iniciais
+supabase/usuarios-iniciais.sql
+supabase/ACESSOS.md
