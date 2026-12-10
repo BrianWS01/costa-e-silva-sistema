@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type KeyboardEvent } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Ban, Car, FileDown, Loader2, Plus, ShoppingCart, Trash2 } from "lucide-react"
-import type { OrdemServicoDetalhada, StatusOS } from "@/types"
+import type { OrdemServicoDetalhada, Produto, StatusOS, TipoProduto } from "@/types"
 import type { ItemOSInput, OrdemServicoInput } from "@/services"
 import { dataHora, moeda } from "@/lib/formatters"
 import { baixarOsPdf } from "@/lib/pdf-os"
 import { usePermissao } from "@/stores/auth"
-import { useCarrinho } from "@/stores/carrinho"
+import { useCarrinho, type ItemCarrinho } from "@/stores/carrinho"
 import { Campo, SelectNativo } from "@/components/comum"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -29,13 +29,57 @@ interface Form {
   mecanico_id: string
   km: string
   defeito_relatado: string
+  avaliacao: string
   observacoes: string
   itens: ItemOSInput[]
 }
 
-const VAZIO: Form = { placa: "", marca: "", modelo: "", ano: "", cor: "", cliente_id: "", mecanico_id: "", km: "", defeito_relatado: "", observacoes: "", itens: [] }
+const VAZIO: Form = { placa: "", marca: "", modelo: "", ano: "", cor: "", cliente_id: "", mecanico_id: "", km: "", defeito_relatado: "", avaliacao: "", observacoes: "", itens: [] }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
+const rotuloProduto = (p: Produto) => `${p.codigo} · ${p.nome}`
+const paraNumero = (t: string) => Number(t.trim().replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."))
+
+/** Campo numérico que aceita vírgula enquanto a pessoa digita. */
+function CampoNumero(props: { valor: number; rotulo: string; className: string; onMudar: (n: number) => void }) {
+  const [texto, setTexto] = useState<string | null>(null)
+  return (
+    <Input
+      aria-label={props.rotulo}
+      className={props.className}
+      inputMode="decimal"
+      value={texto ?? String(props.valor).replace(".", ",")}
+      onChange={(e) => {
+        setTexto(e.target.value)
+        const n = paraNumero(e.target.value)
+        if (n >= 0) props.onMudar(n)
+      }}
+      onBlur={() => setTexto(null)}
+    />
+  )
+}
+
+/** Item sem cadastro, no formato que o PDV entende. */
+function itemAvulso(i: OrdemServicoDetalhada["itens"][number]): ItemCarrinho {
+  const produto: Produto = {
+    id: `avulso:${i.id}`,
+    codigo: "",
+    codigo_barras: null,
+    nome: i.produto_nome,
+    descricao: null,
+    tipo: i.tipo,
+    categoria: "",
+    unidade: i.tipo === "servico" ? "SV" : "UN",
+    ncm: null,
+    preco_custo: 0,
+    preco_venda: i.preco_unitario,
+    estoque_atual: i.quantidade,
+    estoque_minimo: 0,
+    ativo: true,
+    criado_em: "",
+  }
+  return { produto, avulso: true, quantidade: i.quantidade, desconto: 0 }
+}
 
 export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada | null; onFechar: () => void }) {
   const { item } = props
@@ -51,7 +95,9 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
 
   const [f, setF] = useState<Form>(VAZIO)
   const [veiculoId, setVeiculoId] = useState<string | undefined>()
-  const [novoProduto, setNovoProduto] = useState("")
+  const [novoItem, setNovoItem] = useState("")
+  const [novoTipo, setNovoTipo] = useState<TipoProduto>("produto")
+  const [novoValor, setNovoValor] = useState("")
   const [novaQtd, setNovaQtd] = useState("1")
   const { data: historico = [] } = useHistoricoVeiculo(veiculoId)
   const anteriores = historico.filter((o) => o.id !== item?.id)
@@ -61,10 +107,16 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
   const total = r2(f.itens.reduce((s, i) => s + i.quantidade * i.preco_unitario, 0))
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }))
 
+  const limparNovoItem = () => {
+    setNovoItem("")
+    setNovoTipo("produto")
+    setNovoValor("")
+    setNovaQtd("1")
+  }
+
   useEffect(() => {
     if (!props.aberto) return
-    setNovoProduto("")
-    setNovaQtd("1")
+    limparNovoItem()
     if (!item) {
       setF(VAZIO)
       setVeiculoId(undefined)
@@ -82,8 +134,9 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
       mecanico_id: item.mecanico_id ?? "",
       km: item.km ? String(item.km) : "",
       defeito_relatado: item.defeito_relatado,
+      avaliacao: item.avaliacao ?? "",
       observacoes: item.observacoes ?? "",
-      itens: item.itens.map((i) => ({ produto_id: i.produto_id, quantidade: i.quantidade, preco_unitario: i.preco_unitario })),
+      itens: item.itens.map((i) => ({ produto_id: i.produto_id, descricao: i.produto_id ? null : i.produto_nome, tipo: i.produto_id ? null : i.tipo, quantidade: i.quantidade, preco_unitario: i.preco_unitario })),
     })
   }, [props.aberto, item])
 
@@ -96,24 +149,49 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
     setF((x) => ({ ...x, placa: v.placa, marca: v.marca, modelo: v.modelo, ano: v.ano ? String(v.ano) : "", cor: v.cor ?? "", cliente_id: x.cliente_id || v.cliente_id }))
   }
 
-  const adicionarItem = () => {
-    const p = produtos.find((x) => x.id === novoProduto)
-    const qtd = Number(novaQtd.replace(",", "."))
-    if (!p || !(qtd > 0)) return
-    setF((x) => {
-      const existe = x.itens.find((i) => i.produto_id === p.id)
-      const itens = existe
-        ? x.itens.map((i) => (i.produto_id === p.id ? { ...i, quantidade: i.quantidade + qtd } : i))
-        : [...x.itens, { produto_id: p.id, quantidade: qtd, preco_unitario: p.preco_venda }]
-      return { ...x, itens }
-    })
-    setNovoProduto("")
-    setNovaQtd("1")
+  /** Item do cadastro quando o texto bate com um código, nome ou sugestão da lista. */
+  const acharProduto = (texto: string) => {
+    const x = texto.trim().toLowerCase()
+    return produtos.find((p) => [p.codigo, p.nome, rotuloProduto(p)].some((r) => r.toLowerCase() === x))
   }
 
-  const alterarItem = (idx: number, campo: "quantidade" | "preco_unitario", valor: string) => {
-    const n = Number(valor.replace(",", "."))
-    if (Number.isNaN(n) || n < 0) return
+  const digitarItem = (texto: string) => {
+    setNovoItem(texto)
+    const p = acharProduto(texto)
+    if (p) {
+      setNovoTipo(p.tipo)
+      setNovoValor(String(p.preco_venda).replace(".", ","))
+    } else if (produtoNovo) setNovoValor("")
+  }
+  const produtoNovo = acharProduto(novoItem)
+
+  const adicionarItem = () => {
+    const descricao = novoItem.trim()
+    const qtd = paraNumero(novaQtd)
+    const preco = novoValor.trim() ? paraNumero(novoValor) : 0
+    if (!descricao) return
+    if (!(qtd > 0)) return toast.error("Quantidade inválida.")
+    if (!(preco >= 0)) return toast.error("Valor inválido.")
+    const p = acharProduto(descricao)
+    const novo: ItemOSInput = p
+      ? { produto_id: p.id, descricao: null, tipo: null, quantidade: qtd, preco_unitario: preco }
+      : { produto_id: null, descricao, tipo: novoTipo, quantidade: qtd, preco_unitario: preco }
+    setF((x) => {
+      const existe = p && x.itens.some((i) => i.produto_id === p.id)
+      const itens = existe ? x.itens.map((i) => (i.produto_id === p.id ? { ...i, quantidade: i.quantidade + qtd } : i)) : [...x.itens, novo]
+      return { ...x, itens }
+    })
+    limparNovoItem()
+    document.getElementById("os-novo-item")?.focus()
+  }
+
+  const enterAdiciona = (e: KeyboardEvent) => {
+    if (e.key !== "Enter") return
+    e.preventDefault()
+    adicionarItem()
+  }
+
+  const alterarItem = (idx: number, campo: "quantidade" | "preco_unitario", n: number) => {
     setF((x) => ({ ...x, itens: x.itens.map((i, j) => (j === idx ? { ...i, [campo]: n } : i)) }))
   }
 
@@ -126,6 +204,7 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
       mecanico_id: f.mecanico_id || null,
       km: f.km ? Number(f.km) : null,
       defeito_relatado: f.defeito_relatado,
+      avaliacao: f.avaliacao.trim() || null,
       observacoes: f.observacoes.trim() || null,
       itens: f.itens.filter((i) => i.quantidade > 0),
     }
@@ -162,10 +241,13 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
     )
 
   /** Leva peças e serviços para o PDV, onde o caixa recebe o pagamento. */
-  const cobrar = () =>
+  const cobrar = () => {
+    const semPreco = f.itens.find((i) => i.quantidade > 0 && !(i.preco_unitario > 0))
+    if (semPreco) return toast.error(`Falta o preço de: ${semPreco.descricao ?? produtos.find((p) => p.id === semPreco.produto_id)?.nome ?? "um item"}.`)
     gravar((os) => {
       const cliente = clientes.find((c) => c.id === os.cliente_id) ?? null
       const itens = os.itens.flatMap((i) => {
+        if (!i.produto_id) return [itemAvulso(i)]
         const p = produtos.find((x) => x.id === i.produto_id)
         return p ? [{ produto: { ...p, preco_venda: i.preco_unitario }, quantidade: i.quantidade, desconto: 0 }] : []
       })
@@ -173,6 +255,7 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
       props.onFechar()
       navigate("/pdv")
     })
+  }
 
   /** Salva antes (se ainda dá) para o PDF sair com o que está na tela. */
   const pdf = () => {
@@ -208,11 +291,10 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
                 <Input
                   id="os-placa"
                   autoFocus={!item}
-                  maxLength={8}
-                  placeholder="ABC1D23"
+                                    placeholder="ABC1D23"
                   className="font-mono text-base font-semibold uppercase tracking-widest"
                   value={f.placa}
-                  onChange={(e) => set("placa", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                  onChange={(e) => set("placa", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7))}
                   onBlur={conferirPlaca}
                 />
               </Campo>
@@ -276,25 +358,49 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
             </Campo>
           </section>
 
+          <Campo rotulo="Avaliação do mecânico (o que precisa ser feito)" id="os-avaliacao">
+            <Textarea
+              id="os-avaliacao"
+              rows={3}
+              placeholder="Escreva à vontade. Ex.: trocar o pivô e os amortecedores dianteiros, mola quebrada…"
+              value={f.avaliacao}
+              onChange={(e) => set("avaliacao", e.target.value)}
+            />
+          </Campo>
+
           {/* Peças e mão de obra */}
           <section className="space-y-2">
             <h3 className="titulo-marca text-sm">Peças e mão de obra</h3>
             {!somenteLeitura && (
-              <div className="flex gap-2">
-                <SelectNativo aria-label="Peça ou serviço" value={novoProduto} onChange={(e) => setNovoProduto(e.target.value)}>
-                  <option value="">Adicionar peça ou serviço (por código)…</option>
-                  {[...produtos]
-                    .sort((a, b) => a.codigo.localeCompare(b.codigo))
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.codigo} · {p.nome} — {moeda(p.preco_venda)}
-                      </option>
-                    ))}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_6rem_8rem_auto]">
+                <Input
+                  id="os-novo-item"
+                  aria-label="Peça ou serviço"
+                  className="col-span-full"
+                  list="os-sugestoes"
+                  autoComplete="off"
+                  placeholder="Escreva a peça ou o serviço…"
+                  value={novoItem}
+                  onChange={(e) => digitarItem(e.target.value)}
+                  onKeyDown={enterAdiciona}
+                />
+                <datalist id="os-sugestoes">
+                  {produtos.map((p) => (
+                    <option key={p.id} value={rotuloProduto(p)} />
+                  ))}
+                </datalist>
+                <SelectNativo aria-label="Tipo" value={novoTipo} disabled={!!produtoNovo} onChange={(e) => setNovoTipo(e.target.value === "servico" ? "servico" : "produto")}>
+                  <option value="produto">Peça</option>
+                  <option value="servico">Mão de obra</option>
                 </SelectNativo>
-                <Input aria-label="Quantidade" className="w-20" inputMode="decimal" value={novaQtd} onChange={(e) => setNovaQtd(e.target.value)} />
-                <Button type="button" variant="outline" onClick={adicionarItem} disabled={!novoProduto}>
+                <Input aria-label="Quantidade" inputMode="decimal" value={novaQtd} onChange={(e) => setNovaQtd(e.target.value)} onKeyDown={enterAdiciona} />
+                <Input aria-label="Valor" inputMode="decimal" placeholder="Valor R$" value={novoValor} onChange={(e) => setNovoValor(e.target.value)} onKeyDown={enterAdiciona} />
+                <Button type="button" variant="outline" onClick={adicionarItem} disabled={!novoItem.trim()}>
                   <Plus /> Adicionar
                 </Button>
+                <p className="col-span-full text-xs text-muted-foreground">
+                  Não precisa estar cadastrado: escreva e adicione. O valor pode ficar para depois. Só os itens do cadastro baixam do estoque.
+                </p>
               </div>
             )}
             <div className="overflow-hidden rounded-lg border">
@@ -318,17 +424,18 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
                   )}
                   {f.itens.map((i, idx) => {
                     const p = produtos.find((x) => x.id === i.produto_id)
+                    const tipo = p?.tipo ?? i.tipo
                     return (
-                      <tr key={i.produto_id} className="border-t">
+                      <tr key={i.produto_id ?? `avulso-${idx}`} className="border-t">
                         <td className="px-3 py-1.5">
-                          <span className="font-mono text-xs text-muted-foreground">{p?.codigo}</span> {p?.nome}
-                          {p?.tipo === "servico" && <span className="ml-1.5 text-xs text-muted-foreground">(mão de obra)</span>}
+                          <span className="font-mono text-xs text-muted-foreground">{p?.codigo}</span> {p?.nome ?? i.descricao}
+                          {tipo === "servico" && <span className="ml-1.5 text-xs text-muted-foreground">(mão de obra)</span>}
                         </td>
                         <td className="px-2 py-1.5">
-                          <Input className="h-8 text-center" inputMode="decimal" value={i.quantidade} onChange={(e) => alterarItem(idx, "quantidade", e.target.value)} />
+                          <CampoNumero rotulo="Quantidade do item" className="h-8 text-center" valor={i.quantidade} onMudar={(n) => alterarItem(idx, "quantidade", n)} />
                         </td>
                         <td className="px-2 py-1.5">
-                          <Input className="h-8 text-right" inputMode="decimal" value={i.preco_unitario} onChange={(e) => alterarItem(idx, "preco_unitario", e.target.value)} />
+                          <CampoNumero rotulo="Preço do item" className="h-8 text-right" valor={i.preco_unitario} onMudar={(n) => alterarItem(idx, "preco_unitario", n)} />
                         </td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{moeda(r2(i.quantidade * i.preco_unitario))}</td>
                         <td className="pr-2">

@@ -68,7 +68,7 @@ function venda(v: VendaBruta): VendaDetalhada {
     ...resto,
     cliente_nome: clientes?.nome ?? null,
     usuario_nome: usuarios?.nome ?? "—",
-    itens: vendas_itens.map(({ produtos, ...i }) => ({ ...i, produto_nome: produtos?.nome ?? "—", produto_codigo: produtos?.codigo ?? "", unidade: produtos?.unidade ?? "UN" })),
+    itens: vendas_itens.map(({ produtos, ...i }) => ({ ...i, produto_nome: produtos?.nome ?? i.descricao ?? "—", produto_codigo: produtos?.codigo ?? "", unidade: produtos?.unidade ?? (i.tipo === "servico" ? "SV" : "UN") })),
     pagamentos: vendas_pagamentos,
   }
 }
@@ -89,7 +89,7 @@ type OsBruta = Omit<OrdemServicoDetalhada, "itens" | "total" | "cliente_nome" | 
 }
 function os(o: OsBruta): OrdemServicoDetalhada {
   const { clientes, veiculos, usuarios, vendas, ordens_servico_itens, ...resto } = o
-  const itens = ordens_servico_itens.map(({ produtos, ...i }) => ({ ...i, produto_codigo: produtos?.codigo ?? "", produto_nome: produtos?.nome ?? "—", tipo: produtos?.tipo ?? "produto" }))
+  const itens = ordens_servico_itens.map(({ produtos, ...i }) => ({ ...i, produto_codigo: produtos?.codigo ?? "", produto_nome: produtos?.nome ?? i.descricao ?? "—", tipo: produtos?.tipo ?? i.tipo ?? "produto" }))
   return {
     ...resto,
     itens,
@@ -337,6 +337,7 @@ export const supabaseServices: Services = {
         mecanico_id: dados.mecanico_id,
         km: dados.km,
         defeito_relatado: dados.defeito_relatado.trim(),
+        avaliacao: dados.avaliacao,
         observacoes: dados.observacoes,
         atualizado_em: new Date().toISOString(),
       }

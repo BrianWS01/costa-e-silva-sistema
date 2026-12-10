@@ -3,6 +3,8 @@ import type { Cliente, Produto } from "@/types"
 
 export interface ItemCarrinho {
   produto: Produto
+  /** Item escrito na OS, sem cadastro: não baixa estoque. */
+  avulso?: boolean
   quantidade: number
   /** Desconto do item em R$ (sobre quantidade x preço). */
   desconto: number

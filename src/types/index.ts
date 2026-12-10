@@ -130,7 +130,10 @@ export interface Venda {
 export interface VendaItem {
   id: ID
   venda_id: ID
-  produto_id: ID
+  /** Nulo quando é peça ou serviço escrito na hora, sem cadastro. */
+  produto_id: ID | null
+  descricao?: string | null
+  tipo?: TipoProduto | null
   quantidade: number
   preco_unitario: number
   desconto: number
@@ -229,6 +232,8 @@ export interface OrdemServico {
   status: StatusOS
   km: number | null
   defeito_relatado: string
+  /** O que o mecânico viu e o que precisa ser feito. */
+  avaliacao: string | null
   observacoes: string | null
   /** Venda gerada ao cobrar a OS no PDV. */
   venda_id: ID | null
@@ -239,7 +244,10 @@ export interface OrdemServico {
 export interface OrdemServicoItem {
   id: ID
   os_id: ID
-  produto_id: ID
+  /** Nulo quando é peça ou serviço escrito na hora, sem cadastro. */
+  produto_id: ID | null
+  descricao?: string | null
+  tipo?: TipoProduto | null
   quantidade: number
   preco_unitario: number
   total: number

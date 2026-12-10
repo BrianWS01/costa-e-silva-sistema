@@ -29,11 +29,12 @@ export function vendasPorProduto(vendas: VendaDetalhada[]): LinhaProduto[] {
   let total = 0
   for (const v of vendas)
     for (const i of v.itens) {
-      const l = mapa.get(i.produto_id) ?? { codigo: i.produto_codigo, nome: i.produto_nome, tipo: i.unidade === "SV" ? "Serviço" : "Produto", quantidade: 0, faturamento: 0, participacao: 0 }
+      const chave = i.produto_id ?? `avulso:${i.produto_nome.toLowerCase()}`
+      const l = mapa.get(chave) ?? { codigo: i.produto_codigo, nome: i.produto_nome, tipo: i.unidade === "SV" ? "Serviço" : "Produto", quantidade: 0, faturamento: 0, participacao: 0 }
       l.quantidade += i.quantidade
       l.faturamento += i.total
       total += i.total
-      mapa.set(i.produto_id, l)
+      mapa.set(chave, l)
     }
   return [...mapa.values()]
     .map((l) => ({ ...l, faturamento: r2(l.faturamento), participacao: total ? r2((l.faturamento / total) * 100) : 0 }))

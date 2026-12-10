@@ -59,6 +59,7 @@ export function gerarOficina(base: BancoMock): BancoOficina {
       status,
       km: 40000 + i * 12345,
       defeito_relatado: defeito,
+      avaliacao: null,
       observacoes: null,
       venda_id: null,
       criado_em: quando,

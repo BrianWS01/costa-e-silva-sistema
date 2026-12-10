@@ -80,7 +80,10 @@ export interface CaixaResumo extends Caixa {
 }
 
 export interface ItemVendaInput {
-  produto_id: ID
+  /** Nulo quando é peça ou serviço escrito na hora, sem cadastro. */
+  produto_id: ID | null
+  descricao?: string | null
+  tipo?: TipoProduto | null
   quantidade: number
   preco_unitario: number
   desconto: number
@@ -203,7 +206,10 @@ export interface DashboardService {
 export type VeiculoInput = Omit<Veiculo, "id" | "criado_em">
 
 export interface ItemOSInput {
-  produto_id: ID
+  /** Nulo quando é peça ou serviço escrito na hora, sem cadastro. */
+  produto_id: ID | null
+  descricao?: string | null
+  tipo?: TipoProduto | null
   quantidade: number
   preco_unitario: number
 }
@@ -214,6 +220,7 @@ export interface OrdemServicoInput {
   mecanico_id: ID | null
   km: number | null
   defeito_relatado: string
+  avaliacao: string | null
   observacoes: string | null
   itens: ItemOSInput[]
 }

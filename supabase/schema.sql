@@ -174,11 +174,14 @@ create index on vendas (criado_em desc);
 create table vendas_itens (
   id uuid primary key default gen_random_uuid(),
   venda_id uuid not null references vendas (id) on delete cascade,
-  produto_id uuid not null references produtos (id),
+  produto_id uuid references produtos (id),
+  descricao text,
+  tipo tipo_produto,
   quantidade numeric(12, 3) not null check (quantidade > 0),
   preco_unitario numeric(12, 2) not null,
   desconto numeric(12, 2) not null default 0,
-  total numeric(12, 2) not null
+  total numeric(12, 2) not null,
+  check (produto_id is not null or coalesce(trim(descricao), '') <> '')
 );
 
 create table vendas_pagamentos (
@@ -239,6 +242,7 @@ create table ordens_servico (
   status status_os not null default 'orcamento',
   km integer,
   defeito_relatado text not null,
+  avaliacao text,
   observacoes text,
   venda_id uuid references vendas (id),
   criado_em timestamptz not null default now(),
@@ -249,10 +253,13 @@ create index on ordens_servico (veiculo_id);
 create table ordens_servico_itens (
   id uuid primary key default gen_random_uuid(),
   os_id uuid not null references ordens_servico (id) on delete cascade,
-  produto_id uuid not null references produtos (id),
+  produto_id uuid references produtos (id),
+  descricao text,
+  tipo tipo_produto,
   quantidade numeric(12, 3) not null check (quantidade > 0),
   preco_unitario numeric(12, 2) not null,
-  total numeric(12, 2) not null
+  total numeric(12, 2) not null,
+  check (produto_id is not null or coalesce(trim(descricao), '') <> '')
 );
 
 -- =====================================================================
@@ -302,8 +309,8 @@ begin
   values (v_venda, v_caixa, v_cliente, v_usuario, v_subtotal, v_desconto, v_total)
   returning numero into v_numero;
 
-  insert into vendas_itens (venda_id, produto_id, quantidade, preco_unitario, desconto, total)
-  select v_venda, (i ->> 'produto_id')::uuid, (i ->> 'quantidade')::numeric, (i ->> 'preco_unitario')::numeric,
+  insert into vendas_itens (venda_id, produto_id, descricao, tipo, quantidade, preco_unitario, desconto, total)
+  select v_venda, nullif(i ->> 'produto_id', '')::uuid, nullif(trim(i ->> 'descricao'), ''), nullif(i ->> 'tipo', '')::tipo_produto, (i ->> 'quantidade')::numeric, (i ->> 'preco_unitario')::numeric,
          coalesce((i ->> 'desconto')::numeric, 0),
          round((i ->> 'quantidade')::numeric * (i ->> 'preco_unitario')::numeric - coalesce((i ->> 'desconto')::numeric, 0), 2)
   from jsonb_array_elements(dados -> 'itens') i;
@@ -331,7 +338,7 @@ begin
   end loop;
 
   insert into movimentacoes_estoque (produto_id, tipo, quantidade, motivo, referencia_id, usuario_id)
-  select produto_id, 'saida', -quantidade, 'venda', v_venda, v_usuario from vendas_itens where venda_id = v_venda;
+  select produto_id, 'saida', -quantidade, 'venda', v_venda, v_usuario from vendas_itens where venda_id = v_venda and produto_id is not null;
 
   if nullif(dados ->> 'os_id', '') is not null then
     update ordens_servico set status = 'entregue', venda_id = v_venda, atualizado_em = now()

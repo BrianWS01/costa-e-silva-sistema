@@ -57,6 +57,7 @@ export function baixarOsPdf(os: OrdemServicoDetalhada, cliente: Cliente | null):
       ["CPF/CNPJ", cpfCnpj(cliente?.cpf_cnpj) || "—", "Veículo", `${v.marca} ${v.modelo}${v.ano ? ` ${v.ano}` : ""}`],
       ["Telefone", telefone(cliente?.telefone) || "—", "Cor / KM", `${v.cor ?? "—"} / ${os.km ? numero(os.km) : "—"}`],
       ["Mecânico", os.mecanico_nome ?? "A definir", "Relato", os.defeito_relatado],
+      ...(os.avaliacao ? [["Avaliação", { content: os.avaliacao, colSpan: 3 }]] : []),
     ],
     margin: { left: M, right: M },
   })

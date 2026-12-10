@@ -85,7 +85,7 @@ function Venda({ caixaId, barra }: { caixaId: string; barra: (onDialogo: (aberto
 
   const alterarQuantidade = (produtoId: string, quantidade: number) => {
     const item = itens.find((i) => i.produto.id === produtoId)
-    if (item?.produto.tipo === "produto" && quantidade > item.produto.estoque_atual) {
+    if (!item?.avulso && item?.produto.tipo === "produto" && quantidade > item.produto.estoque_atual) {
       toast.error(`Estoque disponível: ${item.produto.estoque_atual} ${item.produto.unidade}.`)
       return
     }
@@ -154,7 +154,9 @@ function Venda({ caixaId, barra }: { caixaId: string; barra: (onDialogo: (aberto
         os_id: os?.id ?? null,
         desconto_geral: descontoGeral,
         itens: itens.map((i) => ({
-          produto_id: i.produto.id,
+          produto_id: i.avulso ? null : i.produto.id,
+          descricao: i.avulso ? i.produto.nome : null,
+          tipo: i.avulso ? i.produto.tipo : null,
           quantidade: i.quantidade,
           preco_unitario: i.produto.preco_venda,
           desconto: i.desconto,

@@ -39,7 +39,7 @@ function detalharVenda(v: Venda): VendaDetalhada {
       .filter((i) => i.venda_id === v.id)
       .map((i) => {
         const p = db.produtos.find((x) => x.id === i.produto_id)
-        return { ...i, produto_nome: p?.nome ?? "—", produto_codigo: p?.codigo ?? "", unidade: p?.unidade ?? "UN" }
+        return { ...i, produto_nome: p?.nome ?? i.descricao ?? "—", produto_codigo: p?.codigo ?? "", unidade: p?.unidade ?? (i.tipo === "servico" ? "SV" : "UN") }
       }),
     pagamentos: db.vendasPagamentos.filter((p) => p.venda_id === v.id),
     cliente_nome: nomeCliente(v.cliente_id),
@@ -52,7 +52,7 @@ function detalharOS(o: OrdemServico): OrdemServicoDetalhada {
     .filter((i) => i.os_id === o.id)
     .map((i) => {
       const p = db.produtos.find((x) => x.id === i.produto_id)
-      return { ...i, produto_codigo: p?.codigo ?? "", produto_nome: p?.nome ?? "—", tipo: p?.tipo ?? "produto" }
+      return { ...i, produto_codigo: p?.codigo ?? "", produto_nome: p?.nome ?? i.descricao ?? "—", tipo: p?.tipo ?? i.tipo ?? "produto" }
     })
   const veiculo = db.veiculos.find((v) => v.id === o.veiculo_id)
   if (!veiculo) throw new Error("Veículo da OS não encontrado")
@@ -347,6 +347,8 @@ export const mockServices: Services = {
         id: novoId("vit"),
         venda_id: vendaId,
         produto_id: i.produto_id,
+        descricao: i.descricao ?? null,
+        tipo: i.tipo ?? null,
         quantidade: i.quantidade,
         preco_unitario: i.preco_unitario,
         desconto: r2(i.desconto),
@@ -397,6 +399,7 @@ export const mockServices: Services = {
       db.vendasPagamentos.push(...pagamentos)
 
       for (const item of itens) {
+        if (!item.produto_id) continue
         movimentarEstoque({
           produto_id: item.produto_id,
           tipo: "saida",
@@ -526,6 +529,7 @@ export const mockServices: Services = {
         mecanico_id: dados.mecanico_id,
         km: dados.km,
         defeito_relatado: dados.defeito_relatado.trim(),
+        avaliacao: dados.avaliacao,
         observacoes: dados.observacoes,
         atualizado_em: agoraISO(),
       }
