@@ -11,6 +11,7 @@ import { cpfCnpj, data, dataHora, moeda, telefone } from "@/lib/formatters"
 import { cpfCnpjOpcional, emailOpcional, ouNulo, telefoneOpcional } from "@/lib/validacoes"
 import { DataTable } from "@/components/data-table"
 import { Cabecalho, Campo, StatusContaBadge } from "@/components/comum"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -20,6 +21,9 @@ import { useContas } from "@/features/financeiro/hooks"
 import { useVendas } from "@/features/relatorios/hooks"
 import { useClientes, useSalvarCliente } from "./hooks"
 
+/** Cliente criado pela OS chega só com nome e telefone. */
+const incompleto = (c: Cliente) => !c.cpf_cnpj || !c.endereco
+
 export default function ClientesPage() {
   const podeEditar = usePermissao("clientes.editar")
   const { data: clientes, isLoading } = useClientes()
@@ -28,7 +32,14 @@ export default function ClientesPage() {
 
   const colunas = useMemo<ColumnDef<Cliente>[]>(
     () => [
-      { accessorKey: "nome", header: "Nome", cell: ({ row }) => <span className="font-medium">{row.original.nome}</span> },
+      {
+        accessorKey: "nome", header: "Nome", cell: ({ row }) => (
+          <span className="flex flex-wrap items-center gap-2 font-medium">
+            {row.original.nome}
+            {incompleto(row.original) && <Badge variant="outline">Cadastro incompleto</Badge>}
+          </span>
+        ),
+      },
       { accessorKey: "cpf_cnpj", header: "CPF/CNPJ", cell: ({ row }) => <span className="whitespace-nowrap">{cpfCnpj(row.original.cpf_cnpj)}</span> },
       { accessorKey: "telefone", header: "Telefone", cell: ({ row }) => <span className="whitespace-nowrap">{telefone(row.original.telefone)}</span> },
       { accessorKey: "endereco", header: "Endereço", cell: ({ row }) => <span className="text-muted-foreground">{row.original.endereco ?? "—"}</span> },

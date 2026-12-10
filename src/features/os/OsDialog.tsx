@@ -2,9 +2,9 @@ import { useEffect, useState, type KeyboardEvent } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Ban, Car, FileDown, Loader2, Plus, ShoppingCart, Trash2 } from "lucide-react"
-import type { OrdemServicoDetalhada, Produto, StatusOS, TipoProduto } from "@/types"
+import type { Cliente, OrdemServicoDetalhada, Produto, StatusOS, TipoProduto } from "@/types"
 import type { ItemOSInput, OrdemServicoInput } from "@/services"
-import { dataHora, moeda } from "@/lib/formatters"
+import { dataHora, moeda, telefone } from "@/lib/formatters"
 import { baixarOsPdf } from "@/lib/pdf-os"
 import { usePermissao } from "@/stores/auth"
 import { useCarrinho, type ItemCarrinho } from "@/stores/carrinho"
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { useClientes } from "@/features/clientes/hooks"
+import { useClientes, useSalvarCliente } from "@/features/clientes/hooks"
 import { useProdutos } from "@/features/produtos/hooks"
 import { useUsuarios } from "@/features/usuarios/hooks"
 import { buscarPlaca, useAlterarStatusOS, useHistoricoVeiculo, useSalvarOS } from "./hooks"
@@ -26,6 +26,9 @@ interface Form {
   ano: string
   cor: string
   cliente_id: string
+  /** Nome e telefone digitados: se não for cliente do cadastro, é criado ao salvar. */
+  cliente_nome: string
+  cliente_telefone: string
   mecanico_id: string
   km: string
   defeito_relatado: string
@@ -34,9 +37,11 @@ interface Form {
   itens: ItemOSInput[]
 }
 
-const VAZIO: Form = { placa: "", marca: "", modelo: "", ano: "", cor: "", cliente_id: "", mecanico_id: "", km: "", defeito_relatado: "", avaliacao: "", observacoes: "", itens: [] }
+const VAZIO: Form = { placa: "", marca: "", modelo: "", ano: "", cor: "", cliente_id: "", cliente_nome: "", cliente_telefone: "", mecanico_id: "", km: "", defeito_relatado: "", avaliacao: "", observacoes: "", itens: [] }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
+const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase()
+const soDigitos = (t: string | null) => (t ?? "").replace(/\D/g, "")
 const rotuloProduto = (p: Produto) => `${p.codigo} · ${p.nome}`
 const paraNumero = (t: string) => Number(t.trim().replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."))
 
@@ -91,6 +96,7 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
   const { data: usuarios = [] } = useUsuarios()
   const mecanicos = usuarios.filter((u) => u.ativo && u.perfil === "mecanico")
   const salvar = useSalvarOS()
+  const salvarCliente = useSalvarCliente()
   const alterarStatus = useAlterarStatusOS()
 
   const [f, setF] = useState<Form>(VAZIO)
@@ -100,12 +106,22 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
   const [novoValor, setNovoValor] = useState("")
   const [novaQtd, setNovaQtd] = useState("1")
   const { data: historico = [] } = useHistoricoVeiculo(veiculoId)
+  const [duplicadoIgnorado, setDuplicadoIgnorado] = useState("")
   const anteriores = historico.filter((o) => o.id !== item?.id)
 
   const encerrada = item?.status === "entregue" || item?.status === "cancelada"
   const somenteLeitura = encerrada || !podeEditar
   const total = r2(f.itens.reduce((s, i) => s + i.quantidade * i.preco_unitario, 0))
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }))
+
+  const clienteSel = clientes.find((c) => c.id === f.cliente_id)
+  const nomeNovo = f.cliente_id ? "" : semAcento(f.cliente_nome)
+  const foneNovo = f.cliente_id ? "" : soDigitos(f.cliente_telefone)
+  /** Mesmo telefone ou mesmo nome: provavelmente é a mesma pessoa. */
+  const duplicado = clientes.find((c) => foneNovo.length >= 10 && soDigitos(c.telefone) === foneNovo) ?? clientes.find((c) => nomeNovo !== "" && semAcento(c.nome) === nomeNovo)
+  const perguntarDuplicado = !!duplicado && duplicadoIgnorado !== `${duplicado.id}|${nomeNovo}|${foneNovo}`
+  const sugestoes = nomeNovo.length >= 2 ? clientes.filter((c) => c.id !== duplicado?.id && semAcento(c.nome).includes(nomeNovo)).slice(0, 4) : []
+  const escolherCliente = (c: Cliente) => setF((x) => ({ ...x, cliente_id: c.id, cliente_nome: c.nome, cliente_telefone: "" }))
 
   const limparNovoItem = () => {
     setNovoItem("")
@@ -117,6 +133,7 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
   useEffect(() => {
     if (!props.aberto) return
     limparNovoItem()
+    setDuplicadoIgnorado("")
     if (!item) {
       setF(VAZIO)
       setVeiculoId(undefined)
@@ -131,6 +148,8 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
       ano: v.ano ? String(v.ano) : "",
       cor: v.cor ?? "",
       cliente_id: item.cliente_id,
+      cliente_nome: item.cliente_nome,
+      cliente_telefone: "",
       mecanico_id: item.mecanico_id ?? "",
       km: item.km ? String(item.km) : "",
       defeito_relatado: item.defeito_relatado,
@@ -146,7 +165,7 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
     const v = await buscarPlaca(f.placa)
     if (!v) return setVeiculoId(undefined)
     setVeiculoId(v.id)
-    setF((x) => ({ ...x, placa: v.placa, marca: v.marca, modelo: v.modelo, ano: v.ano ? String(v.ano) : "", cor: v.cor ?? "", cliente_id: x.cliente_id || v.cliente_id }))
+    setF((x) => ({ ...x, placa: v.placa, marca: v.marca, modelo: v.modelo, ano: v.ano ? String(v.ano) : "", cor: v.cor ?? "", cliente_id: x.cliente_id || (x.cliente_nome.trim() ? "" : v.cliente_id) }))
   }
 
   /** Item do cadastro quando o texto bate com um código, nome ou sugestão da lista. */
@@ -196,8 +215,14 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
   }
 
   const montarDados = (): OrdemServicoInput | null => {
-    if (!f.cliente_id) return toast.error("Escolha o cliente."), null
+    if (!/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(f.placa)) return toast.error("Confira a placa: são 3 letras e 4 caracteres, como ABC1D23."), null
+    if (!f.cliente_id) {
+      if (f.cliente_nome.trim().length < 3) return toast.error("Informe o nome do cliente."), null
+      if (foneNovo && foneNovo.length !== 10 && foneNovo.length !== 11) return toast.error("Telefone inválido: use DDD + número."), null
+      if (perguntarDuplicado) return toast.error("Confirme se o cliente é o que já está cadastrado."), null
+    }
     if (!f.marca.trim() || !f.modelo.trim()) return toast.error("Informe marca e modelo do veículo."), null
+    if (!f.defeito_relatado.trim()) return toast.error("Informe o que o cliente relatou."), null
     return {
       cliente_id: f.cliente_id,
       veiculo: { placa: f.placa, marca: f.marca.trim(), modelo: f.modelo.trim(), ano: f.ano ? Number(f.ano) : null, cor: f.cor.trim() || null },
@@ -210,14 +235,28 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
     }
   }
 
-  const gravar = (depois?: (os: OrdemServicoDetalhada) => void) => {
+  const gravar = async (depois?: (os: OrdemServicoDetalhada, cliente: Cliente | null) => void) => {
     const dados = montarDados()
     if (!dados) return
+    let cliente = clienteSel ?? null
+    if (!dados.cliente_id) {
+      try {
+        cliente = await salvarCliente.mutateAsync({
+          dados: { nome: f.cliente_nome.trim(), telefone: foneNovo || null, cpf_cnpj: null, email: null, endereco: null, observacoes: null },
+        })
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Não foi possível cadastrar o cliente.")
+        return
+      }
+      // Se a OS falhar, a nova tentativa usa este cadastro em vez de criar outro.
+      escolherCliente(cliente)
+      dados.cliente_id = cliente.id
+    }
     salvar.mutate(
       { dados, id: item?.id },
       {
         onSuccess: (os) => {
-          if (depois) return depois(os)
+          if (depois) return depois(os, cliente)
           toast.success(item ? `OS nº ${os.numero} atualizada.` : `OS nº ${os.numero} aberta.`)
           props.onFechar()
         },
@@ -244,8 +283,7 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
   const cobrar = () => {
     const semPreco = f.itens.find((i) => i.quantidade > 0 && !(i.preco_unitario > 0))
     if (semPreco) return toast.error(`Falta o preço de: ${semPreco.descricao ?? produtos.find((p) => p.id === semPreco.produto_id)?.nome ?? "um item"}.`)
-    gravar((os) => {
-      const cliente = clientes.find((c) => c.id === os.cliente_id) ?? null
+    gravar((os, cliente) => {
       const itens = os.itens.flatMap((i) => {
         if (!i.produto_id) return [itemAvulso(i)]
         const p = produtos.find((x) => x.id === i.produto_id)
@@ -259,13 +297,12 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
 
   /** Salva antes (se ainda dá) para o PDF sair com o que está na tela. */
   const pdf = () => {
-    const gerar = (os: OrdemServicoDetalhada) => baixarOsPdf(os, clientes.find((c) => c.id === os.cliente_id) ?? null)
-    if (item && somenteLeitura) return gerar(item)
-    gravar(gerar)
+    if (item && somenteLeitura) return baixarOsPdf(item, clienteSel ?? null)
+    gravar(baixarOsPdf)
   }
 
   const proximo = item ? PROXIMO_STATUS[item.status] : undefined
-  const ocupado = salvar.isPending || alterarStatus.isPending
+  const ocupado = salvar.isPending || salvarCliente.isPending || alterarStatus.isPending
 
   return (
     <Dialog open={props.aberto} onOpenChange={(o) => !o && props.onFechar()}>
@@ -313,16 +350,55 @@ export function OsDialog(props: { aberto: boolean; item: OrdemServicoDetalhada |
               <Campo rotulo="KM" id="os-km" className="sm:col-span-2">
                 <Input id="os-km" inputMode="numeric" value={f.km} onChange={(e) => set("km", e.target.value.replace(/\D/g, ""))} />
               </Campo>
-              <Campo rotulo="Cliente (quem trouxe)" id="os-cliente" className="col-span-2">
-                <SelectNativo id="os-cliente" value={f.cliente_id} onChange={(e) => set("cliente_id", e.target.value)}>
-                  <option value="">Selecione…</option>
-                  {clientes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nome}
-                    </option>
-                  ))}
-                </SelectNativo>
+              <Campo rotulo="Cliente (quem trouxe)" id="os-cliente" className="col-span-2 sm:col-span-4">
+                <Input
+                  id="os-cliente"
+                  autoComplete="off"
+                  placeholder="Digite o nome…"
+                  value={clienteSel?.nome ?? f.cliente_nome}
+                  onChange={(e) => {
+                    const nome = e.target.value
+                    setF((x) => ({ ...x, cliente_id: "", cliente_nome: nome }))
+                  }}
+                />
               </Campo>
+              <Campo rotulo="Telefone / WhatsApp" id="os-telefone" className="col-span-2">
+                <Input
+                  id="os-telefone"
+                  inputMode="tel"
+                  autoComplete="off"
+                  placeholder="(11) 90000-0000"
+                  disabled={!!f.cliente_id}
+                  value={f.cliente_id ? telefone(clienteSel?.telefone) : f.cliente_telefone}
+                  onChange={(e) => set("cliente_telefone", e.target.value)}
+                />
+              </Campo>
+              {!somenteLeitura && sugestoes.length > 0 && (
+                <div className="col-span-full flex flex-wrap items-center gap-1.5 text-sm">
+                  <span className="text-muted-foreground">Já cadastrados:</span>
+                  {sugestoes.map((c) => (
+                    <Button key={c.id} type="button" size="sm" variant="outline" onClick={() => escolherCliente(c)}>
+                      {c.nome} {c.telefone && <span className="text-muted-foreground">{telefone(c.telefone)}</span>}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {!somenteLeitura && perguntarDuplicado && duplicado && (
+                <div className="col-span-full flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+                  <span className="mr-auto">
+                    É <strong>{duplicado.nome}</strong>{duplicado.telefone && `, ${telefone(duplicado.telefone)}`}? Já está cadastrado.
+                  </span>
+                  <Button type="button" size="sm" onClick={() => escolherCliente(duplicado)}>
+                    Sim, usar este
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setDuplicadoIgnorado(`${duplicado.id}|${nomeNovo}|${foneNovo}`)}>
+                    Não, é outra pessoa
+                  </Button>
+                </div>
+              )}
+              {!somenteLeitura && !perguntarDuplicado && nomeNovo.length >= 3 && (
+                <p className="col-span-full text-xs text-muted-foreground">Cliente novo: será cadastrado ao salvar a OS.</p>
+              )}
             </div>
             {anteriores.length > 0 && (
               <div className="rounded-lg border bg-muted/40 p-3 text-sm">

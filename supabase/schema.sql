@@ -453,7 +453,8 @@ create policy "financeiro" on contas for all to authenticated using (tem_perfil(
 create policy "ler" on ponto_registros for select to authenticated using (usuario_id = auth.uid() or tem_perfil('admin', 'gerente'));
 create policy "marcar" on ponto_registros for insert to authenticated with check (usuario_id = auth.uid() and meu_perfil() is not null);
 
--- Oficina: admin, gerente, caixa e mecânico.
+-- Oficina: admin, gerente, caixa e mecânico. O mecânico pode cadastrar cliente novo pela OS.
+create policy "cadastrar na OS" on clientes for insert to authenticated with check (tem_perfil('mecanico'));
 create policy "editar" on veiculos for all to authenticated using (tem_perfil('admin', 'gerente', 'caixa', 'mecanico')) with check (tem_perfil('admin', 'gerente', 'caixa', 'mecanico'));
 create policy "editar" on ordens_servico for all to authenticated using (tem_perfil('admin', 'gerente', 'caixa', 'mecanico')) with check (tem_perfil('admin', 'gerente', 'caixa', 'mecanico'));
 create policy "editar" on ordens_servico_itens for all to authenticated using (tem_perfil('admin', 'gerente', 'caixa', 'mecanico')) with check (tem_perfil('admin', 'gerente', 'caixa', 'mecanico'));
